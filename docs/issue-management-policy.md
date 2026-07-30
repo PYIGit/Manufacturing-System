@@ -1,4 +1,4 @@
-# Issue & Sprint 관리 정책 (Issue & Sprint Management Policy)
+# Issue &amp; Sprint 관리 정책 (Issue &amp; Sprint Management Policy)
 
 이 문서는 GitHub Issues를 중심으로 한 프로젝트 관리, Sprint 운영, AI와 PM의 협업 방식을 정의합니다.
 
@@ -83,6 +83,7 @@ Open (열림)
 ### 2.2 상태별 상세
 
 #### Open
+
 ```
 상태: 새로 생성되거나, 할당자가 없는 상태
 
@@ -98,6 +99,7 @@ Open (열림)
 ```
 
 #### Analysis
+
 ```
 상태: PM이 상세 분석 중
 
@@ -114,6 +116,7 @@ Open (열림)
 ```
 
 #### Ready
+
 ```
 상태: 구현을 시작할 준비 완료 (DoR 충족)
 
@@ -129,6 +132,7 @@ Open (열림)
 ```
 
 #### In Progress
+
 ```
 상태: AI가 구현 중
 
@@ -143,6 +147,7 @@ Open (열림)
 ```
 
 #### Review
+
 ```
 상태: 코드 리뷰 중 (PR 생성)
 
@@ -158,6 +163,7 @@ Open (열림)
 ```
 
 #### QA
+
 ```
 상태: 최종 테스트/검증 중
 
@@ -173,6 +179,7 @@ Open (열림)
 ```
 
 #### Done
+
 ```
 상태: 구현 및 검증 완료, 배포 준비 완료
 
@@ -183,6 +190,7 @@ Open (열림)
 ```
 
 #### Closed
+
 ```
 상태: 배포 완료 및 모니터링 완료
 
@@ -220,6 +228,7 @@ Open → Analysis → Ready → In Progress → Review → QA → Done → Close
 ### 3.1 Issue 생성 조건
 
 #### PM이 생성하는 경우 (주도권)
+
 ```
 ✓ 새로운 기능 요청 (외부/내부)
 ✓ 버그 리포트
@@ -228,6 +237,7 @@ Open → Analysis → Ready → In Progress → Review → QA → Done → Close
 ```
 
 #### AI가 생성하는 경우 (자율)
+
 ```
 ✓ 기술적 개선 제안
 ✓ 문서 작업 (누락, 오류)
@@ -237,6 +247,7 @@ Open → Analysis → Ready → In Progress → Review → QA → Done → Close
 ```
 
 #### AI가 생성하지 않는 경우
+
 ```
 ✗ 비즈니스 레벨 결정 (PM이 함)
 ✗ 우선순위 변경 (PM이 함)
@@ -294,9 +305,9 @@ Open → Analysis → Ready → In Progress → Review → QA → Done → Close
 ```
 우선순위:
 - p1-critical (즉시, 이번 스프린트)
-- p2-high (이번 스프린트)
+- p2-Major (이번 스프린트)
 - p3-medium (다음 스프린트)
-- p4-low (백로그)
+- p4-Minor (백로그)
 
 상태:
 - status-open (열림)
@@ -360,6 +371,7 @@ Open → Analysis → Ready → In Progress → Review → QA → Done → Close
 ### 4.2 Issue Escalation (우선순위 상향)
 
 #### 언제 Escalate 하는가?
+
 ```
 1. 블로킹 위험
    - 다른 작업을 기다리고 있음
@@ -428,6 +440,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ### 5.2 Sprint Planning
 
 #### 목표 (Goal)
+
 ```
 "이번 Sprint의 목표는?"
 - 명확한 목표 1-2개
@@ -441,6 +454,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ```
 
 #### Backlog 선정
+
 ```
 프로세스:
 1. PM이 우선순위 정렬 (이미 할 예정)
@@ -453,6 +467,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ```
 
 #### 용량 계산
+
 ```
 공식: 스프린트 용량 = 총 근무시간 × 주당 생산 비율 - 여유
 
@@ -469,6 +484,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ```
 
 #### Issue 선정 규칙
+
 ```
 선택:
 - 상위 우선순위부터 선택
@@ -489,6 +505,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ### 5.3 Sprint 진행
 
 #### Daily Standup (매일 09:00)
+
 ```
 각자 15초 내로:
 1. 어제 무엇을 했는가?
@@ -502,6 +519,7 @@ Parent: "사용자 인증 기능 (20시간)"
 ```
 
 #### 진도 추적
+
 ```
 Burndown Chart:
 - X축: 일자 (스프린트 1-10일)
@@ -520,6 +538,7 @@ Burndown Chart:
 ```
 
 #### Issue 상태 업데이트
+
 ```
 매일:
 - 진도 컨멘트 추가
@@ -805,7 +824,7 @@ JWT 토큰을 받으면 이후 요청에서 인증된 상태 유지.
 ### Reproduction Steps
 1. POST /api/login (유효한 자격증명)
 2. 토큰 받음
-3. GET /api/me (Authorization: Bearer <token>)
+3. GET /api/me (Authorization: Bearer [[ORCA_RICH_MD:0b4dd7b54276818c62e5add763cde140:inline-html:%3Ctoken%3E]])
 4. 401 Unauthorized 에러
 
 ### Expected vs Actual
@@ -836,7 +855,9 @@ JWT 토큰을 받으면 이후 요청에서 인증된 상태 유지.
 ---
 
 ## 10. 참고 문서
+
 - [[decision-making-policy.md]] - 의사결정 정책
 - [[approval-policy.md]] - 승인 정책
 - [[quality-philosophy.md]] - 품질 철학
 - [[software-development.md]] - 개발 프로세스
+
