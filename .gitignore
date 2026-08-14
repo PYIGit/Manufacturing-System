@@ -32,3 +32,6 @@ artifacts/
 
 # Logs
 logs/
+
+# Raw Dataset 
+DATA/raw/
