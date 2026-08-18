@@ -306,7 +306,7 @@ def build_report(
     parts.append(
         "5. **모든 station이 date 컬럼을 가진다** (4.3절, 시각 컬럼이 없는 station "
         f"{len(no_date)}개). 따라서 date 컬럼의 결측 여부만으로 "
-        "'이 부품이 이 설비를 통과했는가'를 52개 station 전부에 대해 판정할 수 있다. "
+        "'이 부품이 이 설비를 방문했는가'를 52개 station 전부에 대해 판정할 수 있다. "
         "이것이 Step 2에서 공정 경로(path)를 만드는 근거가 된다.\n"
     )
     parts.append(
@@ -325,7 +325,7 @@ def build_report(
         "→ Step 3(시간 분석)에서 `Id` vs `부품별 최소 timestamp` 관계로 검증한다.\n"
     )
     parts.append(
-        "- 결측이 실제로 '설비 미통과'를 의미하는지는 Step 2에서 검증한다. "
+        "- 결측이 실제로 '설비 미방문'을 의미하는지는 Step 2에서 검증한다. "
         "현재는 date 컬럼이 모든 station에 존재한다는 구조적 사실까지만 확인했다.\n"
     )
 
@@ -384,8 +384,8 @@ def build_report(
     parts.append(
         "\n해석:\n\n"
         f"- 시각 컬럼이 없는 station이 {len(no_date)}개라는 것은 "
-        "**52개 station 전부에 통과 시각이 기록된다**는 뜻이다. "
-        "덕분에 '통과 여부'와 '통과 시각'을 어떤 station에 대해서도 동일한 방식으로 뽑을 수 있다.\n"
+        "**52개 station 전부에 방문 시각이 기록된다**는 뜻이다. "
+        "덕분에 '방문 여부'와 '방문 시각'을 어떤 station에 대해서도 동일한 방식으로 뽑을 수 있다.\n"
         f"- 반면 수치 컬럼이 없는 station이 {len(no_numeric)}개 있다 "
         f"({no_numeric['station'].tolist()}). 이 설비들은 측정값 대신 "
         "범주값과 시각만 남긴다. 수치 피처만 쓰는 접근은 이 구간을 통째로 놓친다.\n"
