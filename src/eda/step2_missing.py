@@ -36,6 +36,10 @@
     DATA/interim/station_visit_train.npy      # (n_rows, 52) uint8, date 기준 방문 여부
     DATA/interim/path_id_train.npy            # (n_rows,) int32, 경로 그룹 id
     DATA/interim/path_groups.csv
+    DATA/interim/station_substructure.csv
+    DATA/interim/substructure_id_train.npy    # (n_rows, 4) int16, 코스 번호(-1=미방문)
+    DATA/interim/station_substructure_courses.csv
+    DATA/interim/substructure_stations.json   # 위 npy 의 열 순서
     reports/step2_missing.md
 
 사용법 (프로젝트 루트에서)
@@ -199,7 +203,7 @@ PARTIAL_THRESHOLD = 1e-3
 
 def within_station_patterns(
     stations_to_check: list[int], name_to_station: dict[str, int], n_rows: int
-) -> tuple[pd.DataFrame, dict[int, pd.DataFrame]]:
+) -> tuple[pd.DataFrame, dict[int, pd.DataFrame], np.ndarray, pd.DataFrame]:
     """station 내부에서 date 컬럼들이 어떤 조합으로 함께 존재하는지 조사한다.
 
     구분하려는 두 가설:
@@ -207,6 +211,10 @@ def within_station_patterns(
                             가깝게 많아진다 (거의 모든 부품이 서로 다른 패턴).
       - station 내부 분기 : 유효 컬럼 수가 몇 개 값에 뭉치고, 고유 패턴 수가
                             방문 부품 수에 비해 훨씬 적다.
+
+    집계와 함께 부품별 '코스 번호'도 돌려준다. 같은 date 컬럼 조합을 가진 부품에
+    같은 번호를 붙인 것으로, 빈도 내림차순(0 = 가장 흔한 코스)이며 미방문은 -1이다.
+    Step 3에서 코스별 불량률을 재는 데 쓴다.
     """
     pf = pq.ParquetFile(PARQUET_DIR / "train_date.parquet")
     all_names = [n for n in pf.schema_arrow.names if n not in {ID_COL, TARGET_COL}]
@@ -237,16 +245,39 @@ def within_station_patterns(
 
     summary_rows = []
     details: dict[int, pd.DataFrame] = {}
-    for st in stations:
+    course_rows = []
+    # 부품 x station 코스 번호. 열 순서는 stations 와 같다.
+    course_ids = np.full((n_rows, len(stations)), -1, dtype=np.int16)
+    for k, st in enumerate(stations):
         ncols = spans[st][1] - spans[st][0]
         vis = nonnull[st] > 0
         nv = int(vis.sum())
-        vc = pd.Series(nonnull[st][vis]).value_counts().sort_values(ascending=False)
+        nonnull_vis = nonnull[st][vis]
+        vc = pd.Series(nonnull_vis).value_counts().sort_values(ascending=False)
 
         pv = np.ascontiguousarray(packed[st][vis])
         view = pv.view(np.dtype((np.void, pv.shape[1]))).ravel()
-        _, pcnt = np.unique(view, return_counts=True)
-        pcnt_sorted = np.sort(pcnt)[::-1]
+        first, inv, pcnt = np.unique(
+            view, return_index=True, return_inverse=True, return_counts=True
+        )[1:]
+        # 코스 번호는 빈도 내림차순으로 붙인다 (0 = 가장 흔한 코스).
+        order = np.argsort(pcnt)[::-1]
+        rank = np.empty(len(order), dtype=np.int16)
+        rank[order] = np.arange(len(order), dtype=np.int16)
+        course_ids[vis, k] = rank[inv.ravel()]
+        pcnt_sorted = pcnt[order]
+        course_rows.append(
+            pd.DataFrame(
+                {
+                    "station": st,
+                    "course_id": np.arange(len(order), dtype=np.int32),
+                    "n_parts": pcnt_sorted,
+                    "share_of_visitors_%": 100 * pcnt_sorted / nv,
+                    # 같은 코스면 유효 컬럼 조합이 같으므로 대표 1건에서 읽으면 된다.
+                    "nonnull_date_cols": nonnull_vis[first[order]],
+                }
+            )
+        )
 
         summary_rows.append(
             {
@@ -267,7 +298,8 @@ def within_station_patterns(
         d["share_of_visitors_%"] = 100 * d["n_parts"] / nv
         details[st] = d
 
-    return pd.DataFrame(summary_rows), details
+    courses = pd.concat(course_rows, ignore_index=True)
+    return pd.DataFrame(summary_rows), details, course_ids, courses
 
 
 # ---------------------------------------------------------------------------
@@ -317,6 +349,7 @@ def build_report(
     empty_rows: dict[str, int],
     substructure: pd.DataFrame,
     substructure_detail: dict[int, pd.DataFrame],
+    courses: pd.DataFrame,
 ) -> str:
     feat = nullrates[nullrates["is_feature"]]
     p: list[str] = []
@@ -327,7 +360,7 @@ def build_report(
         "표는 모두 train 기준(1,183,747행)이다.\n\n"
         "이 문서에 그림을 넣지 않은 것은 의도적이다. 여기서 다루는 것은 "
         "52개 station의 개별 수치이고, 표가 그림보다 정확하며 git diff 로 "
-        "변경을 검토할 수 있다. 추세를 봐야 하는 Step 3(시간 분석)에서 그림을 도입한다.\n"
+        "변경을 검토할 수 있다. 추세를 봐야 하는 Step 4(시간 분석)에서 그림을 도입한다.\n"
     )
 
     # ---- 0. 결론 ----
@@ -591,10 +624,26 @@ def build_report(
         "하위 경로를 가진 구조물이고, station 하나가 실제로는 여러 설비/공정의 묶음이다.\n"
     )
 
+    p.append("\n### G-1. 코스별 규모 (station 내부 하위 경로)\n")
+    p.append(
+        "같은 date 컬럼 조합을 갖는 부품을 하나의 **코스**로 묶고 빈도 내림차순으로 "
+        "번호를 붙였다(0 = 가장 흔한 코스). 부품별 코스 번호는 "
+        "`DATA/interim/substructure_id_train.npy` 에 저장했고, Step 3에서 "
+        "**코스별 불량률**을 재는 데 쓴다. 그때 표본이 작은 코스는 불량률이 우연히 크게 "
+        "흔들리므로, 아래 `n_parts` 로 해석 가능한 코스를 먼저 걸러야 한다.\n"
+    )
+    p.append("\n" + df_to_md(courses.groupby("station").head(3).reset_index(drop=True)))
+    p.append(
+        f"\n코스 총 개수는 {len(courses):,}개이며 전체 목록은 "
+        "`DATA/interim/station_substructure_courses.csv` 에 있다.\n"
+    )
+
     p.append("\n## 다음 Step 으로 넘기는 것\n")
     p.append(
         "- `DATA/interim/station_visit_train.npy` (n x 52 uint8): station 단위 방문 여부\n"
         "- `DATA/interim/path_id_train.npy` (n,) int32: 경로 그룹 id\n"
+        "- `DATA/interim/substructure_id_train.npy` (n x 4) int16: "
+        "station 24/25/29/30 의 코스 번호 (-1 = 미방문)\n"
         "- `DATA/interim/column_null_rates.csv`: 컬럼별 결측률 (전부 결측 163개 컬럼 식별용)\n"
         "- Step 3에서 이 산출물과 Response 를 결합해 **경로별/설비별 불량률 차이**를 본다. "
         "판정 기준 3번(신호 존재 여부)이 거기서 검증된다.\n"
@@ -719,10 +768,17 @@ def main() -> None:
         aon["partial_rate"] > PARTIAL_THRESHOLD, "station"
     ].tolist()
     print(f"[G] substructure check on stations {dirty_stations} ...", flush=True)
-    substructure, substructure_detail = within_station_patterns(
+    substructure, substructure_detail, course_ids, courses = within_station_patterns(
         dirty_stations, name_to_station, n_rows
     )
     substructure.to_csv(INTERIM_DIR / "station_substructure.csv", index=False)
+    # Step 3에서 코스별 불량률을 재려면 부품 단위 코스 번호가 필요하다.
+    # 열 순서를 추측하지 않도록 station 목록을 함께 남긴다.
+    np.save(INTERIM_DIR / "substructure_id_train.npy", course_ids)
+    courses.to_csv(INTERIM_DIR / "station_substructure_courses.csv", index=False)
+    (INTERIM_DIR / "substructure_stations.json").write_text(
+        json.dumps(substructure["station"].tolist()), encoding="utf-8"
+    )
 
     report = build_report(
         n_rows,
@@ -736,6 +792,7 @@ def main() -> None:
         empty_rows,
         substructure,
         substructure_detail,
+        courses,
     )
     out = REPORTS_DIR / "step2_missing.md"
     out.write_text(report, encoding="utf-8")
